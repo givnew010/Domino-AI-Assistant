@@ -78,6 +78,7 @@ fun GameAnalysisScreen(
     onAnalyzeScreenshot: (android.net.Uri) -> Unit,
     onCorrectTile: (ManualTileCorrection) -> Unit,
     onAdjustOpponentCount: (Int) -> Unit = {},
+    onResetRound: () -> Unit = {},
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -125,6 +126,14 @@ fun GameAnalysisScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f)
                     )
+                    if (vision != null) {
+                        TextButton(
+                            onClick = onResetRound,
+                            modifier = Modifier.testTag("reset_round_button")
+                        ) {
+                            Text(strings.resetRoundAction)
+                        }
+                    }
                 }
 
                 // Zero-permission Photo Picker for testing Vision + Game Engine on real WePlay screenshots

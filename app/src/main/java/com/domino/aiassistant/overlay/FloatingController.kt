@@ -144,8 +144,14 @@ class FloatingController(
     private fun updatePosition(dx: Int, dy: Int) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
-        val maxW = context.resources.displayMetrics.widthPixels
-        val maxH = context.resources.displayMetrics.heightPixels
+        val (maxW, maxH) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            @Suppress("DEPRECATION")
+            val dm = context.resources.displayMetrics
+            dm.widthPixels to dm.heightPixels
+        }
 
         params.x = (params.x + dx).coerceIn(0, (maxW - 120).coerceAtLeast(0))
         params.y = (params.y + dy).coerceIn(0, (maxH - 120).coerceAtLeast(0))

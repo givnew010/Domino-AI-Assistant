@@ -216,6 +216,7 @@ fun DominoAssistantRoot(
                                     },
                                     onCorrectTile = viewModel::correctDetectedTile,
                                     onAdjustOpponentCount = viewModel::adjustOpponentTileCount,
+                                    onResetRound = viewModel::resetCurrentAnalysis,
                                     onOpenSettings = { navigateTo(ROUTE_SETTINGS) }
                                 )
                             }

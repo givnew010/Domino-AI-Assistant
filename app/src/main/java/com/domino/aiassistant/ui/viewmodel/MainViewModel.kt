@@ -17,6 +17,7 @@ import com.domino.aiassistant.data.database.GameSessionEntity
 import com.domino.aiassistant.data.database.MoveHistoryEntity
 import com.domino.aiassistant.data.database.PerformanceStatsTuple
 import com.domino.aiassistant.data.repository.DominoRepository
+import com.domino.aiassistant.data.repository.GameSessionRecorder
 import com.domino.aiassistant.engine.AppLanguage
 import com.domino.aiassistant.engine.AssistantRuntimeStatus
 import com.domino.aiassistant.engine.AssistantSettings
@@ -74,7 +75,8 @@ class MainViewModel(
     private val gameStateExtractor: GameStateExtractor = GameStateExtractor(),
     private val gameEngine: DominoGameEngine = DominoGameEngine(),
     private val gameStateTracker: GameStateTracker = GameStateTracker(gameEngine),
-    private val recommendationEngine: RecommendationEngine = RecommendationEngine(gameEngine)
+    private val recommendationEngine: RecommendationEngine = RecommendationEngine(gameEngine),
+    private val sessionRecorder: GameSessionRecorder = GameSessionRecorder(repository)
 ) : ViewModel() {
 
     private val permissionStatusFlow = MutableStateFlow(PermissionStatus())
@@ -292,57 +294,25 @@ class MainViewModel(
         }
     }
 
+    fun resetCurrentAnalysis() {
+        VisionStateHolder.clear()
+        gameStateTracker.reset()
+        StrategyStateHolder.reset()
+        sessionRecorder.reset()
+    }
+
     private suspend fun persistVisionSnapshot(
         state: ExtractedVisionState,
         gameState: GameState? = GameStateHolder.state.value,
         recommendation: StrategyRecommendation? = StrategyStateHolder.state.value
     ) {
-        if (!state.isGameScreen) return
-        val sessionId = repository.createSession(
-            GameSessionEntity(
-                playerCount = uiState.value.settings.playerCount,
-                initialTileCount = uiState.value.settings.initialTilesPerPlayer,
-                drawRule = uiState.value.settings.drawRule.name,
-                status = gameState?.status?.name ?: "ACTIVE",
-                notes = "Vision scan (${state.handTiles.size} hand, ${state.boardTiles.size} board)"
-            )
-        )
-        val entities = (state.handTiles + state.boardTiles).map { det ->
-            DetectedTileEntity(
-                sessionId = sessionId,
-                leftPip = det.tile.left,
-                rightPip = det.tile.right,
-                zone = det.zone.name,
-                confidence = det.confidence,
-                isManuallyCorrected = det.isManuallyCorrected
-            )
-        }
-        if (entities.isNotEmpty()) {
-            repository.saveDetectedTiles(entities)
-        }
-        val best = recommendation?.bestMove
-        val totalMs = state.processingTimeMs + (recommendation?.computationTimeMs ?: 0L)
-        repository.saveAnalysisResult(
-            AnalysisResultEntity(
-                sessionId = sessionId,
-                leftOpenEnd = gameState?.leftOpenEnd ?: state.leftOpenEnd,
-                rightOpenEnd = gameState?.rightOpenEnd ?: state.rightOpenEnd,
-                playerTileCount = gameState?.playerHand?.size ?: state.handTiles.size,
-                opponentTileCount = gameState?.opponentTileCount ?: 0,
-                marketTileCount = gameState?.marketTileCount ?: 0,
-                bestMoveTileId = best?.move?.tile?.id ?: best?.move?.side?.name,
-                bestMoveSide = best?.move?.side?.name,
-                winProbability = best?.winProbability,
-                simulationCount = uiState.value.settings.simulationCount,
-                processingTimeMs = totalMs,
-                summaryText = if (best != null) {
-                    val tileLabel = best.move.tile?.id ?: best.move.side.name
-                    val pct = (best.winProbability * 100f).toInt()
-                    "Best: $tileLabel (${best.move.side.name}) • Win $pct% • [${state.leftOpenEnd ?: "-"}|${state.rightOpenEnd ?: "-"}]"
-                } else {
-                    "Ends [${state.leftOpenEnd ?: "-"}|${state.rightOpenEnd ?: "-"}], hand=${state.handTiles.size}, opp=${gameState?.opponentTileCount ?: 0}"
-                }
-            )
+        if (!state.isGameScreen || gameState == null) return
+        sessionRecorder.recordSnapshot(
+            visionState = state,
+            gameState = gameState,
+            recommendation = recommendation,
+            settings = uiState.value.settings,
+            notes = "Vision scan (${state.handTiles.size} hand, ${state.boardTiles.size} board)"
         )
     }
 

@@ -132,7 +132,8 @@ data class AppStrings(
     val estimatedOppPointsLabel: String,
     val oppMatchLeftLabel: String,
     val oppMatchRightLabel: String,
-    val missingPipsLabel: String
+    val missingPipsLabel: String,
+    val resetRoundAction: String
 )
 
 val ArabicStrings = AppStrings(
@@ -146,8 +147,8 @@ val ArabicStrings = AppStrings(
     stopAssistant = "إيقاف المساعد",
     assistantReady = "المراقبة والنافذة العائمة نشطة",
     assistantStandby = "في وضع الاستعداد",
-    stageOneBannerTitle = "المرحلة الخامسة: محرك الذكاء الاستراتيجي (Strategy Engine)",
-    stageOneBannerBody = "تم تفعيل تحليل الاحتمالات الدقيقة للقطع المخفية، محاكاة Monte Carlo، وحل Minimax لنهاية الجولة لاقتراح أفضل حركة استراتيجية مع التفسير.",
+    stageOneBannerTitle = "مساعد الضومنة الاستراتيجي جاهز",
+    stageOneBannerBody = "يعمل محلياً بالكامل بدون إنترنت: قراءة الشاشة الفورية، حساب قواعد Double-Six، تحليل الاحتمالات، محاكاة Monte Carlo وMinimax فوق WePlay.",
     permissionsTitle = "حالة صلاحيات Android",
     overlayPermissionLabel = "عرض النافذة العائمة فوق التطبيقات",
     notificationsPermissionLabel = "إشعارات الخدمة الخلفية",
@@ -238,7 +239,7 @@ val ArabicStrings = AppStrings(
     themeDark = "داكن",
     resetDefaults = "استعادة الإعدادات الافتراضية",
     floatingPreviewTitle = "معاينة تصميم النافذة العائمة",
-    floatingPreviewSubtitle = "تُظهر الحجم المحدد فقط قبل ربطها بـ WindowManager في المرحلة الثانية",
+    floatingPreviewSubtitle = "يظهر هذا الحجم كنافذة عائمة قابلة للسحب فوق لعبة WePlay",
     bestMovePlaceholder = "أفضل قطعة: بانتظار القراءة",
     playSidePlaceholder = "الجهة: —",
     confidencePlaceholder = "الثقة: —",
@@ -264,7 +265,8 @@ val ArabicStrings = AppStrings(
     estimatedOppPointsLabel = "نقاط الخصم المقدّرة",
     oppMatchLeftLabel = "احتمال امتلاك الأيسر",
     oppMatchRightLabel = "احتمال امتلاك الأيمن",
-    missingPipsLabel = "أرقام مفقودة/مستبعدة"
+    missingPipsLabel = "أرقام مفقودة/مستبعدة",
+    resetRoundAction = "جولة جديدة / مسح"
 )
 
 val EnglishStrings = AppStrings(
@@ -278,8 +280,8 @@ val EnglishStrings = AppStrings(
     stopAssistant = "Stop Assistant",
     assistantReady = "Capture & Floating Overlay Active",
     assistantStandby = "Standby Mode",
-    stageOneBannerTitle = "Stage 5: Domino Strategy AI Engine",
-    stageOneBannerBody = "Active hypergeometric hidden-tile probabilities, Monte Carlo rollouts, and Alpha-Beta Minimax endgame solving with reasoned move recommendations.",
+    stageOneBannerTitle = "Domino AI Assistant Ready",
+    stageOneBannerBody = "100% offline on-device intelligence: real-time WePlay screen capture, Double-Six rules, probability engine, Monte Carlo & Minimax recommendations.",
     permissionsTitle = "Android Permissions Status",
     overlayPermissionLabel = "Display over other apps (Floating Overlay)",
     notificationsPermissionLabel = "Foreground Service Notifications",
@@ -370,7 +372,7 @@ val EnglishStrings = AppStrings(
     themeDark = "Dark",
     resetDefaults = "Reset to Defaults",
     floatingPreviewTitle = "Floating Window Layout Preview",
-    floatingPreviewSubtitle = "Previews selected size prior to Stage 2 WindowManager attachment",
+    floatingPreviewSubtitle = "Draggable overlay card displayed over WePlay during live play",
     bestMovePlaceholder = "Best Tile: Awaiting read",
     playSidePlaceholder = "Side: —",
     confidencePlaceholder = "Confidence: —",
@@ -396,7 +398,8 @@ val EnglishStrings = AppStrings(
     estimatedOppPointsLabel = "Est. Opponent Points",
     oppMatchLeftLabel = "Opp Holds Left",
     oppMatchRightLabel = "Opp Holds Right",
-    missingPipsLabel = "Missing / Excluded Pips"
+    missingPipsLabel = "Missing / Excluded Pips",
+    resetRoundAction = "Reset Round"
 )
 
 fun stringsFor(language: AppLanguage): AppStrings =

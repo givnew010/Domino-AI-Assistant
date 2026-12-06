@@ -25,11 +25,14 @@ import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.domino.aiassistant.DominoAssistantApplication
+import com.domino.aiassistant.data.repository.GameSessionRecorder
 import com.domino.aiassistant.engine.AssistantSettings
+import com.domino.aiassistant.engine.GameState
 import com.domino.aiassistant.engine.GameStateTracker
 import com.domino.aiassistant.overlay.FloatingService
 import com.domino.aiassistant.strategy.RecommendationEngine
 import com.domino.aiassistant.strategy.StrategyStateHolder
+import com.domino.aiassistant.vision.ExtractedVisionState
 import com.domino.aiassistant.vision.GameStateExtractor
 import com.domino.aiassistant.vision.VisionStateHolder
 import com.example.MainActivity
@@ -50,6 +53,7 @@ class ScreenCaptureService : Service() {
     private val gameStateExtractor = GameStateExtractor()
     private val gameStateTracker = GameStateTracker()
     private val recommendationEngine = RecommendationEngine()
+    private var sessionRecorder: GameSessionRecorder? = null
 
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
@@ -96,6 +100,7 @@ class ScreenCaptureService : Service() {
         captureHandler = Handler(captureThread!!.looper)
 
         val app = application as? DominoAssistantApplication
+        sessionRecorder = app?.container?.sessionRecorder
         settingsJob = app?.let { dominoApp ->
             serviceScope.launch {
                 dominoApp.container.preferencesRepository.settingsFlow.collectLatest { settings ->
@@ -117,6 +122,10 @@ class ScreenCaptureService : Service() {
             ACTION_START -> {
                 CaptureStateHolder.setStatus(CaptureStatus.STARTING)
                 startAsForegroundService()
+                VisionStateHolder.clear()
+                gameStateTracker.reset()
+                StrategyStateHolder.reset()
+                sessionRecorder?.reset()
 
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
                 val projectionData = extractProjectionData(intent)
@@ -202,7 +211,7 @@ class ScreenCaptureService : Service() {
                         VisionStateHolder.update(extracted)
                         val gameState = gameStateTracker.processVisionState(extracted, currentSettings)
                         if (gameState != null) {
-                            scheduleRecommendation(gameState, currentSettings.simulationCount)
+                            scheduleRecommendationAndRecording(extracted, gameState, currentSettings)
                         }
                     }
                 )
@@ -228,12 +237,13 @@ class ScreenCaptureService : Service() {
     }
 
     private fun resizeVirtualDisplay(newWidth: Int, newHeight: Int) {
-        if (newWidth == currentWidth && newHeight == currentHeight) return
-        currentWidth = newWidth
-        currentHeight = newHeight
+        val (scaledW, scaledH) = scaleCaptureBounds(newWidth, newHeight)
+        if (scaledW == currentWidth && scaledH == currentHeight) return
+        currentWidth = scaledW
+        currentHeight = scaledH
 
         val oldReader = imageReader
-        val newReader = ImageReader.newInstance(newWidth, newHeight, PixelFormat.RGBA_8888, 2)
+        val newReader = ImageReader.newInstance(scaledW, scaledH, PixelFormat.RGBA_8888, 2)
         newReader.setOnImageAvailableListener({ availableReader ->
             val image = try {
                 availableReader.acquireLatestImage()
@@ -250,7 +260,7 @@ class ScreenCaptureService : Service() {
                         VisionStateHolder.update(extracted)
                         val gameState = gameStateTracker.processVisionState(extracted, currentSettings)
                         if (gameState != null) {
-                            scheduleRecommendation(gameState, currentSettings.simulationCount)
+                            scheduleRecommendationAndRecording(extracted, gameState, currentSettings)
                         }
                     }
                 )
@@ -262,7 +272,7 @@ class ScreenCaptureService : Service() {
             }
         }, captureHandler)
 
-        virtualDisplay?.resize(newWidth, newHeight, currentDensityDpi)
+        virtualDisplay?.resize(scaledW, scaledH, currentDensityDpi)
         virtualDisplay?.surface = newReader.surface
         imageReader = newReader
         oldReader?.close()
@@ -270,16 +280,29 @@ class ScreenCaptureService : Service() {
 
     private fun resolveCaptureMetrics(): Triple<Int, Int, Int> {
         val density = resources.displayMetrics.densityDpi
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val (rawW, rawH) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val wm = getSystemService(WindowManager::class.java)
             val bounds = wm.maximumWindowMetrics.bounds
-            // Downscale by half if very high resolution to save memory and battery while keeping sharp pips
-            val rawW = bounds.width().coerceAtLeast(360)
-            val rawH = bounds.height().coerceAtLeast(640)
-            Triple(rawW, rawH, density)
+            bounds.width().coerceAtLeast(360) to bounds.height().coerceAtLeast(640)
         } else {
             val dm = resources.displayMetrics
-            Triple(dm.widthPixels.coerceAtLeast(360), dm.heightPixels.coerceAtLeast(640), density)
+            dm.widthPixels.coerceAtLeast(360) to dm.heightPixels.coerceAtLeast(640)
+        }
+        val (scaledW, scaledH) = scaleCaptureBounds(rawW, rawH)
+        val scaledDensity = ((density * scaledW.toFloat()) / rawW).toInt().coerceAtLeast(160)
+        return Triple(scaledW, scaledH, scaledDensity)
+    }
+
+    private fun scaleCaptureBounds(rawW: Int, rawH: Int): Pair<Int, Int> {
+        val maxShortEdge = 1080
+        val shortEdge = minOf(rawW, rawH)
+        return if (shortEdge > maxShortEdge) {
+            val ratio = maxShortEdge.toFloat() / shortEdge.toFloat()
+            val w = (rawW * ratio).toInt().coerceAtLeast(360)
+            val h = (rawH * ratio).toInt().coerceAtLeast(360)
+            w to h
+        } else {
+            rawW.coerceAtLeast(360) to rawH.coerceAtLeast(360)
         }
     }
 
@@ -352,14 +375,22 @@ class ScreenCaptureService : Service() {
             .build()
     }
 
-    private fun scheduleRecommendation(
-        gameState: com.domino.aiassistant.engine.GameState,
-        simulationCount: Int
+    private fun scheduleRecommendationAndRecording(
+        visionState: ExtractedVisionState,
+        gameState: GameState,
+        settings: AssistantSettings
     ) {
         strategyJob?.cancel()
         strategyJob = serviceScope.launch {
-            val rec = recommendationEngine.recommend(gameState, simulationCount)
+            val rec = recommendationEngine.recommend(gameState, settings.simulationCount)
             StrategyStateHolder.update(rec)
+            sessionRecorder?.recordSnapshot(
+                visionState = visionState,
+                gameState = gameState,
+                recommendation = rec,
+                settings = settings,
+                notes = "Live WePlay Capture"
+            )
         }
     }
 
