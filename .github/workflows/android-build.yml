@@ -33,7 +33,7 @@ jobs:
 
       # 3. Setup Android SDK
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       # 4. Install Android SDK components
       - name: Install Android SDK
