@@ -1,0 +1,6 @@
+{
+  "name": "Domino AI Assistant",
+  "description": "مساعد ذكي محلي لتحليل لعبة الضومنة (Double-Six) وحساب أفضل الحركات الاستراتيجية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
